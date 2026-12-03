@@ -104,7 +104,7 @@ namespace proxy
          * This constant defines the maximum number of concurrent connections
          * the proxy server will track in its internal connection array.
          */
-        constexpr static size_t connections_array_size = 64;
+        constexpr static size_t connections_array_size = 192;
 
         /** Requested UDP socket buffer size (see socks5_udp_association_client). */
         constexpr static int udp_socket_buffer_size = socks5_udp_association_client<address_type_t>::udp_socket_buffer_size;

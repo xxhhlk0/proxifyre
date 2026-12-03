@@ -97,7 +97,7 @@ namespace proxy
          *
          * This constant defines the reserved size for the internal connection/event arrays.
          */
-        constexpr static size_t connections_array_size = 64;
+        constexpr static size_t connections_array_size = 192;
 
         /** Number of blocking TLS/SOCKS setup operations allowed in parallel. */
         constexpr static size_t connection_setup_worker_count = 8;
