@@ -23,7 +23,7 @@ namespace ndisapi
         using clock = std::chrono::steady_clock;
 
         /// Idle lifetime of a redirected connection that has not started closing.
-        static constexpr std::chrono::seconds open_timeout{ 5 * 60 };
+        static constexpr std::chrono::seconds open_timeout{ 30 * 60 };
 
         /// Idle lifetime once one side has sent FIN (half-closed). Data may still flow the other way.
         static constexpr std::chrono::seconds half_closed_timeout{ 2 * 60 };
