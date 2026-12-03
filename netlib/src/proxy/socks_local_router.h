@@ -3620,10 +3620,10 @@ namespace proxy
                 if (!warned.test_and_set(std::memory_order_relaxed))
                 {
                     NETLIB_LOG(log_level::warning,
-                        "Blocking IPv6 UDP traffic for a matched process because the selected proxy does not support IPv6 destinations.");
+                        "Passing IPv6 UDP traffic directly for a matched process because the selected proxy does not support IPv6 destinations (fork patch: IPv6 is not blocked).");
                 }
 
-                return packet_filter::packet_action{ packet_filter::packet_action::action_type::drop };
+                return packet_filter::packet_action{ packet_filter::packet_action::action_type::pass };
             }
 
             return packet_filter::packet_action{ packet_filter::packet_action::action_type::pass };
@@ -3739,10 +3739,10 @@ namespace proxy
                 if (!warned.test_and_set(std::memory_order_relaxed))
                 {
                     NETLIB_LOG(log_level::warning,
-                        "Blocking IPv6 TCP traffic for a matched process because the selected proxy does not support IPv6 destinations.");
+                        "Passing IPv6 TCP traffic directly for a matched process because the selected proxy does not support IPv6 destinations (fork patch: IPv6 is not blocked).");
                 }
 
-                return packet_filter::packet_action{ packet_filter::packet_action::action_type::drop };
+                return packet_filter::packet_action{ packet_filter::packet_action::action_type::pass };
             }
 
             return packet_filter::packet_action{ packet_filter::packet_action::action_type::pass };

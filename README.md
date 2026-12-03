@@ -87,6 +87,8 @@ The GUI edits `app-config.json` beside `ProxiFyre.exe`. A minimal configuration 
 
 Rules are evaluated from top to bottom and the first match wins. Put the catch-all rule (`"appNames": [""]`) last; exclusions take priority over every routing rule. Set `"enabled": false` on a rule, or clear its checkbox in the GUI, to keep the rule without sending traffic through that proxy; omitted or `true` leaves the rule active. ProxiFyre 2.7.0 and earlier ignore `enabled` and run disabled rules, so remove them before downgrading. Unsupported destination address families are blocked rather than allowed to leak directly.
 
+> **Fork note (xxhhlk0/proxifyre):** the IPv6 cases are patched to pass through directly instead of being blocked, so a rule that selects only `IPv4` still proxies IPv4 while IPv6 keeps using the native connection. IPv4 behaviour is unchanged. The change is limited to the two IPv6 packet handlers in `netlib/src/proxy/socks_local_router.h`.
+
 DNS (UDP/TCP port 53) bypasses the proxies by default. To prevent DNS leaks, give a rule an `id` and add a global DNS policy that sends all DNS through that proxy, optionally to a resolver the proxy can reach:
 
 ```json
