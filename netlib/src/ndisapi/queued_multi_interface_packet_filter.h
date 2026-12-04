@@ -11,6 +11,8 @@
  // --------------------------------------------------------------------------------
 #pragma once
 
+#include <cstdlib>
+
 namespace ndisapi
 {
     /**
@@ -403,6 +405,12 @@ namespace ndisapi
          */
         void packet_read_thread();
 
+        /// EXPERIMENTAL: reads packets through a caller-supplied driver handle, so that
+        /// additional reader threads (each with its own CNdisApi instance) can share the
+        /// driver packet queue concurrently. Used to measure whether the WinpkFilter
+        /// driver services concurrent reads from multiple handles on more than one core.
+        void packet_read_worker(CNdisApi* api);
+
         /**
          * @brief Thread procedure for processing packets.
          *
@@ -512,6 +520,10 @@ namespace ndisapi
         /// the packet_read_queue_ for further processing.
         /// </remarks>
         std::thread packet_read_thread_;
+
+        /// <summary>EXPERIMENTAL: extra reader handles/threads (PROXIFYRE_PARALLEL_READ)</summary>
+        std::vector<std::unique_ptr<CNdisApi>> parallel_read_apis_;
+        std::vector<std::thread> parallel_read_threads_;
 
         /// <summary>processing thread object</summary>
         /// <remarks>
@@ -712,6 +724,11 @@ namespace ndisapi
             packet_write_mstcp_thread_.join();
         if (packet_write_adapter_thread_.joinable())
             packet_write_adapter_thread_.join();
+        for (auto&& thread : parallel_read_threads_)
+            if (thread.joinable())
+                thread.join();
+        parallel_read_threads_.clear();
+        parallel_read_apis_.clear();
 
         while (!packet_read_queue_.empty())
         {
@@ -848,6 +865,24 @@ namespace ndisapi
             packet_process_thread_ = std::thread(&queued_multi_interface_packet_filter::packet_process_thread, this);
             packet_write_mstcp_thread_ = std::thread(&queued_multi_interface_packet_filter::packet_write_mstcp_thread, this);
             packet_write_adapter_thread_ = std::thread(&queued_multi_interface_packet_filter::packet_write_adapter_thread, this);
+
+            // EXPERIMENTAL (PROXIFYRE_PARALLEL_READ=N, default 1): start N-1 additional
+            // reader threads, each with its own CNdisApi handle, all waiting on the same
+            // driver packet event and consuming from the shared read queue. This exists
+            // purely to measure whether the closed-source driver services concurrent
+            // ReadPackets calls from multiple handles in parallel or serializes them.
+            int parallel_readers = 1;
+            if (const char* parallel_read_env = std::getenv("PROXIFYRE_PARALLEL_READ"))
+                parallel_readers = std::atoi(parallel_read_env);
+            for (int i = 1; i < parallel_readers; ++i)
+            {
+                auto api = std::make_unique<CNdisApi>();
+                if (!api->IsDriverLoaded())
+                    break;
+                parallel_read_apis_.push_back(std::move(api));
+            }
+            for (auto&& api : parallel_read_apis_)
+                parallel_read_threads_.emplace_back(&queued_multi_interface_packet_filter::packet_read_worker, this, api.get());
         }
         else
         {
@@ -941,6 +976,11 @@ namespace ndisapi
     /// </remarks>
     inline void queued_multi_interface_packet_filter::packet_read_thread()
     {
+        packet_read_worker(this);
+    }
+
+    inline void queued_multi_interface_packet_filter::packet_read_worker(CNdisApi* api)
+    {
         while (filter_state_ == filter_state::running)
         {
             std::unique_ptr<unsorted_packet_block<maximum_packet_block>> packet_block_ptr;
@@ -974,7 +1014,7 @@ namespace ndisapi
             {
                 std::ignore = packet_event_.wait(INFINITE);
                 std::ignore = packet_event_.reset_event();
-            } while (!ReadPacketsUnsorted(reinterpret_cast<PINTERMEDIATE_BUFFER*>(const_cast<netlib::ndisapi::intermediate_buffer**>(read_request.data())),
+            } while (!api->ReadPacketsUnsorted(reinterpret_cast<PINTERMEDIATE_BUFFER*>(const_cast<netlib::ndisapi::intermediate_buffer**>(read_request.data())),
                 (DWORD)read_request.size(),
                 reinterpret_cast<PDWORD>(&packet_block_ptr->get_packets_success())) &&
                 filter_state_ == filter_state::running);
