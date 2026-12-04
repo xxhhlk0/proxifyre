@@ -121,8 +121,11 @@ socksify_unmanaged::socksify_unmanaged(const log_level_mx log_level,
         break;
     }
 
-    // Conditionally open the pcap log file if the log level is debug or higher
-    if (um_log_level >= netlib::log::log_level::debug) {
+    // The pcap dump records every proxied packet and grows without bound, so it is now an
+    // explicit opt-in (set PROXIFYRE_PCAP=1) instead of following the log level.
+    const char* pcap_env = std::getenv("PROXIFYRE_PCAP");
+    const bool pcap_enabled = pcap_env != nullptr && pcap_env[0] != '\0' && pcap_env[0] != '0';
+    if (pcap_enabled && um_log_level >= netlib::log::log_level::debug) {
         pcap_log_file_.emplace("proxifyre_log.pcap", std::ios::binary | std::ios::out);
         // Check if the optional contains a value and then access it to call is_open()
         if (!pcap_log_file_->is_open()) {
